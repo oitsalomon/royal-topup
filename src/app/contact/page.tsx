@@ -1,12 +1,24 @@
 import { Metadata } from 'next'
-import { MessageCircle, Send, Clock, ShieldCheck, Mail, HelpCircle } from 'lucide-react'
+import { MessageCircle, Send, Clock, ShieldCheck } from 'lucide-react'
+import { getSystemConfig } from '@/services/config'
+import { getWhatsappUrl, getTelegramUrl, normalizeWhatsappNumber } from '@/lib/contact-utils'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
     title: 'Kontak Kami',
     description: 'Hubungi Customer Service resmi Royal Clover 24 jam nonstop via WhatsApp atau Telegram.'
 }
 
-export default function ContactPage() {
+export default async function ContactPage() {
+    const config = await getSystemConfig()
+    const waUrl = getWhatsappUrl(config)
+    const tgUrl = getTelegramUrl(config)
+    const waDisplay = normalizeWhatsappNumber((config as any)?.contacts?.whatsapp?.number)
+    const tgUsername = typeof (config as any)?.contacts?.telegram?.username === 'string'
+        ? (config as any).contacts.telegram.username.replace(/^@+/, '').trim()
+        : ''
+
     return (
         <main className="max-w-[720px] mx-auto px-4 py-8 sm:py-12 font-inter text-[#f3ecd8] antialiased">
             {/* Header */}
@@ -39,12 +51,12 @@ export default function ContactPage() {
                             </p>
                         </div>
                         <a
-                            href="https://wa.me/6281234567890"
-                            target="_blank"
+                            href={waUrl}
+                            target={waUrl.startsWith('http') ? '_blank' : '_self'}
                             rel="noopener noreferrer"
                             className="w-full py-2.5 px-4 rounded-md bg-[#3fa46a] hover:bg-[#358a59] text-white font-poppins font-semibold text-xs text-center transition-colors shadow-sm block"
                         >
-                            Chat WhatsApp Sekarang
+                            {waDisplay ? `Chat WhatsApp (+${waDisplay})` : 'Chat WhatsApp Sekarang'}
                         </a>
                     </div>
 
@@ -62,12 +74,12 @@ export default function ContactPage() {
                             </p>
                         </div>
                         <a
-                            href="https://t.me/royalclover"
-                            target="_blank"
+                            href={tgUrl}
+                            target={tgUrl.startsWith('http') ? '_blank' : '_self'}
                             rel="noopener noreferrer"
                             className="w-full py-2.5 px-4 rounded-md bg-[#17171a] hover:bg-[#202024] border border-[#c5a369] text-[#c5a369] hover:text-[#e8c883] font-poppins font-semibold text-xs text-center transition-colors block"
                         >
-                            Buka Telegram
+                            {tgUsername ? `Buka Telegram (@${tgUsername})` : 'Buka Telegram'}
                         </a>
                     </div>
                 </div>

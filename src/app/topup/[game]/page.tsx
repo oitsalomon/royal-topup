@@ -1,6 +1,7 @@
 import InstantTopUpForm from '@/components/preview/InstantTopUpForm'
 import { prisma } from '@/lib/prisma'
 import { getStorePackages } from '@/services/store-packages'
+import { getSystemConfig } from '@/services/config'
 
 export const revalidate = 60
 
@@ -48,7 +49,10 @@ export default async function TopUpPage({ params }: { params: Promise<{ game: st
         }
     }
 
-    const initialPackages = await getStorePackages()
+    const [initialPackages, initialConfig] = await Promise.all([
+        getStorePackages(),
+        getSystemConfig()
+    ])
 
     return (
         <div className="min-h-screen bg-[#0d0d0f]">
@@ -57,6 +61,7 @@ export default async function TopUpPage({ params }: { params: Promise<{ game: st
                 gameName={game.name}
                 gameId={game.id}
                 initialPackages={initialPackages}
+                initialConfig={initialConfig}
             />
         </div>
     )

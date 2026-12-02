@@ -32,7 +32,7 @@ export default function ProfilePage() {
     }, [user?.id])
 
     useEffect(() => {
-        fetch('/api/config')
+        fetch('/api/config', { cache: 'no-store' })
             .then(res => res.json())
             .then(data => setConfig(data))
             .catch(err => console.error(err))
@@ -43,9 +43,10 @@ export default function ProfilePage() {
         if (waNumber) {
             let num = waNumber.replace(/[^0-9]/g, '')
             if (num.startsWith('0')) num = '62' + num.slice(1)
+            else if (num.startsWith('8')) num = '62' + num
             window.open(`https://wa.me/${num}`, '_blank')
         } else {
-            window.open('https://wa.me/6281234567890', '_blank')
+            window.location.href = '/contact'
         }
     }
 

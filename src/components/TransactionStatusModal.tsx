@@ -110,7 +110,7 @@ export default function TransactionStatusModal({ isOpen, transactionId, onClose 
         if (!isOpen) return
 
         // 1. Fetch Config for WhatsApp
-        fetch('/api/config')
+        fetch('/api/config', { cache: 'no-store' })
             .then(res => res.json())
             .then(data => {
                 const waNumber = data.contacts?.whatsapp?.number
@@ -118,6 +118,7 @@ export default function TransactionStatusModal({ isOpen, transactionId, onClose 
                     // Sanitize number: remove +, space, or leading 0 if starting with region code
                     let num = waNumber.replace(/[^0-9]/g, '')
                     if (num.startsWith('0')) num = '62' + num.slice(1)
+                    else if (num.startsWith('8')) num = '62' + num
                     setContactWa(num)
                 }
             })
@@ -277,8 +278,8 @@ export default function TransactionStatusModal({ isOpen, transactionId, onClose 
                                 Update otomatis setiap 5 detik
                             </p>
                             <a
-                                href={`https://wa.me/${contactWa || '6281234567890'}`}
-                                target="_blank"
+                                href={contactWa ? `https://wa.me/${contactWa}` : '/contact'}
+                                target={contactWa ? '_blank' : '_self'}
                                 rel="noreferrer"
                                 className="v4-btn-main w-full py-5 rounded-2xl text-white font-black text-[10px] tracking-[0.3em] uppercase transition-all shadow-2xl flex items-center justify-center gap-2"
                             >

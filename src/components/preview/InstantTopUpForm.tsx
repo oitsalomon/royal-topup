@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useAuth } from '@/contexts/AuthProvider'
+import { useConfig } from '@/contexts/ConfigContext'
+import { getWhatsappUrl, getTelegramUrl, getInstagramUrl } from '@/lib/contact-utils'
 import {
     Zap,
     Clock,
@@ -55,6 +57,7 @@ interface InstantTopUpFormProps {
     gameName: string
     gameId: number
     initialPackages?: PackageItem[]
+    initialConfig?: any
 }
 
 const DEFAULT_PACKAGES: PackageItem[] = [
@@ -84,8 +87,13 @@ const DEFAULT_PACKAGES: PackageItem[] = [
     { id: 124, name: '150B', chip: 150000, price: 9420150, originalPrice: 9616050, discount: '-2%', image: '/images/products/clover-chip.webp' },
 ]
 
-export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPackages }: InstantTopUpFormProps) {
+export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPackages, initialConfig }: InstantTopUpFormProps) {
     const { user } = useAuth()
+    const { config: liveConfig } = useConfig()
+    const activeConfig = liveConfig || initialConfig
+    const waUrl = getWhatsappUrl(activeConfig)
+    const tgUrl = getTelegramUrl(activeConfig)
+    const igUrl = getInstagramUrl(activeConfig)
 
     // Form states
     const [userIdGame, setUserIdGame] = useState('')
@@ -439,8 +447,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                 {/* ========================================================================= */}
                 <section className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                     <a
-                        href="https://wa.me/6281234567890"
-                        target="_blank"
+                        href={waUrl}
+                        target={waUrl.startsWith('http') ? '_blank' : '_self'}
                         rel="noreferrer"
                         className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-[#17171a] border border-[#8a6d38]/70 hover:border-[#c5a369] text-xs font-poppins font-semibold text-[#f3ecd8] transition-colors shadow-sm shrink-0"
                     >
@@ -449,8 +457,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                     </a>
 
                     <a
-                        href="https://t.me/royalclover"
-                        target="_blank"
+                        href={tgUrl}
+                        target={tgUrl.startsWith('http') ? '_blank' : '_self'}
                         rel="noreferrer"
                         className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-[#17171a] border border-[#8a6d38]/70 hover:border-[#c5a369] text-xs font-poppins font-semibold text-[#f3ecd8] transition-colors shadow-sm shrink-0"
                     >
@@ -691,8 +699,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                     {/* Social Icon Bulat Outline */}
                     <div className="flex items-center justify-center gap-3">
                         <a
-                            href="https://wa.me/6281234567890"
-                            target="_blank"
+                            href={waUrl}
+                            target={waUrl.startsWith('http') ? '_blank' : '_self'}
                             rel="noreferrer"
                             className="w-8 h-8 rounded-full border border-[#8a6d38]/70 hover:border-[#c5a369] flex items-center justify-center text-[#c5a369] hover:text-[#e8c883] transition-colors shrink-0"
                             aria-label="WhatsApp"
@@ -701,8 +709,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                         </a>
 
                         <a
-                            href="https://t.me/royalclover"
-                            target="_blank"
+                            href={tgUrl}
+                            target={tgUrl.startsWith('http') ? '_blank' : '_self'}
                             rel="noreferrer"
                             className="w-8 h-8 rounded-full border border-[#8a6d38]/70 hover:border-[#c5a369] flex items-center justify-center text-[#c5a369] hover:text-[#e8c883] transition-colors shrink-0"
                             aria-label="Telegram"
@@ -711,8 +719,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                         </a>
 
                         <a
-                            href="https://instagram.com/royalclover"
-                            target="_blank"
+                            href={igUrl}
+                            target={igUrl.startsWith('http') ? '_blank' : '_self'}
                             rel="noreferrer"
                             className="w-8 h-8 rounded-full border border-[#8a6d38]/70 hover:border-[#c5a369] flex items-center justify-center text-[#c5a369] hover:text-[#e8c883] transition-colors shrink-0"
                             aria-label="Instagram"
@@ -807,8 +815,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
 
                                 <div className="space-y-2 pt-1">
                                     <a
-                                        href={`https://wa.me/6281234567890?text=${encodeURIComponent(`Halo Admin Royal Clover, saya ingin top up paket ${selectedPackage.name} (ID Game: ${userIdGame || '-'}), tapi metode pembayaran QRIS sedang tidak tersedia. Mohon bantuannya.`)}`}
-                                        target="_blank"
+                                        href={getWhatsappUrl(activeConfig, `Halo Admin Royal Clover, saya ingin top up paket ${selectedPackage.name} (ID Game: ${userIdGame || '-'}), tapi metode pembayaran QRIS sedang tidak tersedia. Mohon bantuannya.`)}
+                                        target={waUrl.startsWith('http') ? '_blank' : '_self'}
                                         rel="noreferrer"
                                         className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-md bg-[#3fa46a] hover:bg-[#358a59] text-white font-poppins font-semibold text-xs sm:text-sm transition-colors shadow-sm"
                                     >
@@ -817,8 +825,8 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                                     </a>
 
                                     <a
-                                        href="https://t.me/royalclover"
-                                        target="_blank"
+                                        href={tgUrl}
+                                        target={tgUrl.startsWith('http') ? '_blank' : '_self'}
                                         rel="noreferrer"
                                         className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-md bg-[#17171a] hover:bg-[#202024] text-[#f3ecd8] font-poppins font-semibold text-xs border border-[#8a6d38]/50 transition-colors"
                                     >
@@ -1033,7 +1041,7 @@ export default function InstantTopUpForm({ gameCode, gameName, gameId, initialPa
                                     </button>
 
                                     <p className="text-center text-[10px] font-inter text-[#7a766c]">
-                                        Ada kendala? <a href="https://wa.me/6281234567890" target="_blank" rel="noreferrer" className="text-[#a89f8a] underline hover:text-[#f3ecd8]">Hubungi Admin CS</a>
+                                        Ada kendala? <a href={waUrl} target={waUrl.startsWith('http') ? '_blank' : '_self'} rel="noreferrer" className="text-[#a89f8a] underline hover:text-[#f3ecd8]">Hubungi Admin CS</a>
                                     </p>
                                 </>
                             )}

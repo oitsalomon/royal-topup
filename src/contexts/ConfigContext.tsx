@@ -19,7 +19,7 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
     const [isLoading, setIsLoading] = useState(true)
 
     useEffect(() => {
-        fetch('/api/config', { next: { revalidate: 60 } } as RequestInit)
+        fetch('/api/config', { cache: 'no-store' })
             .then(res => res.json())
             .then(data => {
                 setConfig(data)

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useConfig } from '@/contexts/ConfigContext'
+import { getWhatsappUrl, getTelegramUrl, getInstagramUrl } from '@/lib/contact-utils'
 import { MessageCircle, Send, Instagram, ShieldCheck, Zap } from 'lucide-react'
 
 export function SiteFooter() {
@@ -13,10 +14,9 @@ export function SiteFooter() {
     // Hide footer on admin routes
     if (pathname?.startsWith('/admin')) return null
 
-    const waNumber = (config?.contacts?.whatsapp?.number || '').replace(/[^0-9]/g, '')
-    const waLink = waNumber ? `https://wa.me/${waNumber}` : '/contact'
-    const tgLink = config?.contacts?.telegram?.url || '/contact'
-    const igLink = config?.contacts?.instagram?.url || '/contact'
+    const waLink = getWhatsappUrl(config)
+    const tgLink = getTelegramUrl(config)
+    const igLink = getInstagramUrl(config)
 
     return (
         <footer className="w-full bg-[#0d0d0f] border-t border-[#8a6d38]/20 mt-16 pt-12 pb-10 px-4 sm:px-6 font-inter text-[#a89f8a]">
@@ -118,7 +118,7 @@ export function SiteFooter() {
                     <div className="flex items-center gap-3">
                         <a
                             href={waLink}
-                            target="_blank"
+                            target={waLink.startsWith('http') ? '_blank' : '_self'}
                             rel="noopener noreferrer"
                             aria-label="WhatsApp Customer Service"
                             className="w-9 h-9 rounded-full border border-[#8a6d38] text-[#c5a369] flex items-center justify-center hover:border-[#e8c883] hover:text-[#e8c883] hover:bg-[#17171a] transition-all shadow-sm"

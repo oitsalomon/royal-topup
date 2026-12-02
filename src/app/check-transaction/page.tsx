@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useConfig } from '@/contexts/ConfigContext'
+import { getWhatsappUrl } from '@/lib/contact-utils'
 import {
     Search,
     Loader2,
@@ -27,6 +29,8 @@ interface Transaction {
 }
 
 export default function CheckTransactionPage() {
+    const { config } = useConfig()
+    const waUrl = getWhatsappUrl(config)
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(false)
     const [result, setResult] = useState<Transaction | null>(null)
@@ -320,8 +324,8 @@ export default function CheckTransactionPage() {
 
                     <div className="pt-2">
                         <a
-                            href="https://wa.me/6281234567890"
-                            target="_blank"
+                            href={waUrl}
+                            target={waUrl.startsWith('http') ? '_blank' : '_self'}
                             rel="noreferrer"
                             className="w-full py-2 rounded-md bg-[#3a3a3f] hover:bg-[#48484e] text-[#f3ecd8] font-poppins font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
                         >

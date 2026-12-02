@@ -26,6 +26,8 @@ import {
     X
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthProvider'
+import { useConfig } from '@/contexts/ConfigContext'
+import { getWhatsappUrl } from '@/lib/contact-utils'
 import dynamic from 'next/dynamic'
 
 const TransactionStatusModal = dynamic(() => import('./TransactionStatusModal'), { ssr: false })
@@ -68,6 +70,8 @@ const DEFAULT_BANKS: WithdrawMethod[] = [
 export default function WithdrawForm({ gameCode, gameName }: WithdrawFormProps) {
     const router = useRouter()
     const { user } = useAuth()
+    const { config } = useConfig()
+    const waUrl = getWhatsappUrl(config)
 
     // Step state: 1 = Form Input, 2 = Akun Penampung & Bukti, 3 = Sukses/Tracking
     const [step, setStep] = useState<1 | 2>(1)
@@ -452,8 +456,8 @@ export default function WithdrawForm({ gameCode, gameName }: WithdrawFormProps) 
                     </button>
 
                     <a
-                        href="https://wa.me/6281234567890"
-                        target="_blank"
+                        href={waUrl}
+                        target={waUrl.startsWith('http') ? '_blank' : '_self'}
                         rel="noreferrer"
                         className="flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0d0d0f] hover:bg-[#17171a] text-[#a89f8a] hover:text-[#f3ecd8] text-xs border border-[#8a6d38]/30 transition-colors"
                     >

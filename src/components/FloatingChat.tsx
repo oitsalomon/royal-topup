@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { useConfig } from '@/contexts/ConfigContext'
+import { getWhatsappUrl } from '@/lib/contact-utils'
 
 export default function FloatingChat() {
     const [isVisible, setIsVisible] = useState(true)
@@ -22,12 +23,12 @@ export default function FloatingChat() {
     if (!isVisible) return null
 
     const handleChat = () => {
-        let rawNumber = config?.contacts?.whatsapp?.number || '6281234567890'
-        let cleanNumber = rawNumber.replace(/[^0-9]/g, '')
-        if (cleanNumber.startsWith('0')) {
-            cleanNumber = '62' + cleanNumber.slice(1)
+        const url = getWhatsappUrl(config)
+        if (url.startsWith('http')) {
+            window.open(url, '_blank')
+        } else {
+            window.location.href = url
         }
-        window.open(`https://wa.me/${cleanNumber}`, '_blank')
     }
 
     return (

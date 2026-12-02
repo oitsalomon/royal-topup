@@ -3,47 +3,77 @@ import cloudinary from '@/lib/cloudinary'
 import fs from 'fs/promises'
 import path from 'path'
 
+const cleanEnv = (val?: string) => (val || '').trim().replace(/^['"]|['"]$/g, '')
+
 export async function POST(request: Request) {
     try {
         const data = await request.formData()
         const file: File | null = data.get('file') as unknown as File
 
         if (!file) {
-            return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
+            return NextResponse.json({ error: 'Tidak ada file yang diunggah' }, { status: 400 })
         }
 
         const bytes = await file.arrayBuffer()
         const buffer = Buffer.from(bytes)
 
-        // 1. Try Cloudinary if env variables are configured
-        if (
-            process.env.CLOUDINARY_CLOUD_NAME &&
-            process.env.CLOUDINARY_API_KEY &&
-            process.env.CLOUDINARY_API_SECRET
-        ) {
+        if (buffer.length === 0) {
+            return NextResponse.json({ error: 'File gambar kosong' }, { status: 400 })
+        }
+
+        const cloudName = cleanEnv(process.env.CLOUDINARY_CLOUD_NAME)
+        const apiKey = cleanEnv(process.env.CLOUDINARY_API_KEY)
+        const apiSecret = cleanEnv(process.env.CLOUDINARY_API_SECRET)
+        const hasCloudinaryKeys = Boolean(cloudName && apiKey && apiSecret)
+        const hasCloudinaryUrl = Boolean(cleanEnv(process.env.CLOUDINARY_URL))
+
+        // 1. Upload ke Cloudinary (wajib di production / Vercel)
+        let cloudinaryErrorMsg = ''
+        if (hasCloudinaryKeys || hasCloudinaryUrl) {
             try {
-                const result = await new Promise<any>((resolve, reject) => {
-                    const uploadStream = cloudinary.uploader.upload_stream(
-                        {
-                            folder: 'royal-topup-proofs',
-                        },
-                        (error, result) => {
-                            if (error) reject(error)
-                            else resolve(result)
-                        }
-                    )
-                    uploadStream.end(buffer)
+                if (hasCloudinaryKeys) {
+                    cloudinary.config({
+                        cloud_name: cloudName,
+                        api_key: apiKey,
+                        api_secret: apiSecret,
+                        secure: true,
+                    })
+                }
+
+                const mimeType = file.type && file.type.startsWith('image/') ? file.type : 'image/jpeg'
+                const dataUri = `data:${mimeType};base64,${buffer.toString('base64')}`
+
+                const result = await cloudinary.uploader.upload(dataUri, {
+                    folder: 'royal-topup-proofs',
+                    resource_type: 'image',
                 })
 
                 if (result?.secure_url) {
                     return NextResponse.json({ url: result.secure_url })
                 }
-            } catch (cError) {
-                console.warn('Cloudinary upload failed, falling back to local public/uploads:', cError)
+                cloudinaryErrorMsg = 'Cloudinary tidak mengembalikan URL gambar.'
+            } catch (cError: any) {
+                cloudinaryErrorMsg = cError?.message || String(cError)
+                console.error('Cloudinary upload error:', cError)
             }
+        } else {
+            const missing: string[] = []
+            if (!cloudName) missing.push('CLOUDINARY_CLOUD_NAME')
+            if (!apiKey) missing.push('CLOUDINARY_API_KEY')
+            if (!apiSecret) missing.push('CLOUDINARY_API_SECRET')
+            cloudinaryErrorMsg = `Environment variable belum diset di server: ${missing.join(', ')}`
+            console.error('Cloudinary env missing:', missing.join(', '))
         }
 
-        // 2. Resilient Fallback: Save to public/uploads
+        // 2. Di Vercel / production, filesystem read-only sehingga tidak bisa tulis ke public/uploads
+        if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+            return NextResponse.json(
+                { error: `Upload ke Cloudinary gagal. ${cloudinaryErrorMsg}` },
+                { status: 500 }
+            )
+        }
+
+        // 3. Fallback disk lokal HANYA untuk development di komputer lokal
         const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
         await fs.mkdir(uploadsDir, { recursive: true })
         const ext = file.name ? path.extname(file.name) || '.jpg' : '.jpg'
@@ -53,9 +83,8 @@ export async function POST(request: Request) {
         await fs.writeFile(filePath, buffer)
 
         return NextResponse.json({ url: `/uploads/${fileName}` })
-
     } catch (error: any) {
         console.error('Upload Error:', error)
-        return NextResponse.json({ error: error?.message || 'Upload failed' }, { status: 500 })
+        return NextResponse.json({ error: error?.message || 'Upload gagal' }, { status: 500 })
     }
 }

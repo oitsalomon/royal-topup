@@ -1,9 +1,14 @@
 // src/lib/telegram.ts
 // Helper untuk kirim notif ke Telegram
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
-const CHAT_ID = process.env.TELEGRAM_CHAT_ID!;
-const BASE_URL = `https://api.telegram.org/bot${BOT_TOKEN}`;
+const cleanEnv = (val?: string) => (val || '').trim().replace(/^['"]|['"]$/g, '');
+
+function getTelegramConfig() {
+  const token = cleanEnv(process.env.TELEGRAM_BOT_TOKEN);
+  const chatId = cleanEnv(process.env.TELEGRAM_CHAT_ID);
+  const baseUrl = token ? `https://api.telegram.org/bot${token}` : '';
+  return { token, chatId, baseUrl };
+}
 
 // Format angka ke Rupiah
 function formatRupiah(amount: number): string {
@@ -136,18 +141,22 @@ export async function sendStatusUpdate(
   const text = `${icon} <b>Transaksi ${label}</b>\n🆔 TRX: <code>${trxId}</code>\n👤 Oleh: <b>${adminName}</b>\n🕐 Waktu: ${new Date().toLocaleString('id-ID')}`;
 
   // Edit pesan original (hapus tombol)
-  try {
-    await fetch(`${BASE_URL}/editMessageReplyMarkup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: CHAT_ID,
-        message_id: messageId,
-        reply_markup: { inline_keyboard: [] },
-      }),
-    });
-  } catch (e) {
-    console.error('Failed to edit message reply markup:', e);
+  const { token, chatId, baseUrl } = getTelegramConfig();
+  if (token && chatId) {
+    try {
+      await fetch(`${baseUrl}/editMessageReplyMarkup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          message_id: messageId,
+          reply_markup: { inline_keyboard: [] },
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (e) {
+      console.error('Failed to edit message reply markup:', e);
+    }
   }
 
   return sendMessage(text, []);
@@ -159,8 +168,10 @@ export async function sendCustomMessage(
   parseMode?: 'HTML' | 'Markdown' | null,
   chatId?: string
 ) {
-  const targetChatId = chatId || CHAT_ID;
-  if (!BOT_TOKEN || !targetChatId) {
+  const { token, chatId: defaultChatId, baseUrl } = getTelegramConfig();
+  const targetChatId = cleanEnv(chatId) || defaultChatId;
+  if (!token || !targetChatId) {
+    console.error('[TELEGRAM] Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID');
     return { ok: false, description: 'Telegram Bot Token or Chat ID not configured' };
   }
 
@@ -174,13 +185,17 @@ export async function sendCustomMessage(
     body.parse_mode = 'HTML';
   }
 
-  const res = await fetch(`${BASE_URL}/sendMessage`, {
+  const res = await fetch(`${baseUrl}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
   });
 
   const data = await res.json();
+  if (!data.ok) {
+    console.error('[TELEGRAM] sendCustomMessage failed:', data);
+  }
   return data;
 }
 
@@ -210,8 +225,14 @@ async function sendMessage(
   text: string,
   inline_keyboard: { text: string; callback_data: string }[][]
 ) {
+  const { token, chatId, baseUrl } = getTelegramConfig();
+  if (!token || !chatId) {
+    console.error('[TELEGRAM] sendMessage skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not configured');
+    return { ok: false, description: 'Telegram Bot Token or Chat ID not configured' };
+  }
+
   const body: Record<string, unknown> = {
-    chat_id: CHAT_ID,
+    chat_id: chatId,
     text,
     parse_mode: 'HTML',
   };
@@ -220,14 +241,18 @@ async function sendMessage(
     body.reply_markup = { inline_keyboard };
   }
 
-  const res = await fetch(`${BASE_URL}/sendMessage`, {
+  const res = await fetch(`${baseUrl}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
   });
 
   const data = await res.json();
-  return data; 
+  if (!data.ok) {
+    console.error('[TELEGRAM] sendMessage API error:', data);
+  }
+  return data;
 }
 
 // Kirim Photo dengan Caption (dengan fallback otomatis ke sendMessage jika pengiriman foto gagal)
@@ -236,15 +261,29 @@ async function sendPhoto(
   caption: string,
   inline_keyboard: { text: string; callback_data: string }[][]
 ) {
+  const { token, chatId, baseUrl } = getTelegramConfig();
+  if (!token || !chatId) {
+    console.error('[TELEGRAM] sendPhoto skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not configured');
+    return { ok: false, description: 'Telegram Bot Token or Chat ID not configured' };
+  }
+
+  if (!photoUrl || photoUrl === 'MANUAL_ENTRY') {
+    return sendMessage(caption, inline_keyboard);
+  }
+
   let targetPhoto = photoUrl;
-  if (photoUrl && photoUrl.startsWith('/')) {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://royalclover.id';
-    targetPhoto = `${baseUrl.replace(/\/$/, '')}${photoUrl}`;
+  if (photoUrl.startsWith('/')) {
+    const appBaseUrl =
+      cleanEnv(process.env.NEXT_PUBLIC_APP_URL) ||
+      cleanEnv(process.env.APP_URL) ||
+      (process.env.VERCEL_URL ? `https://${cleanEnv(process.env.VERCEL_URL)}` : '') ||
+      'https://royalclover.store';
+    targetPhoto = `${appBaseUrl.replace(/\/$/, '')}${photoUrl}`;
   }
 
   try {
     const body: Record<string, unknown> = {
-      chat_id: CHAT_ID,
+      chat_id: chatId,
       photo: targetPhoto,
       caption,
       parse_mode: 'HTML',
@@ -254,20 +293,21 @@ async function sendPhoto(
       body.reply_markup = { inline_keyboard };
     }
 
-    const res = await fetch(`${BASE_URL}/sendPhoto`, {
+    const res = await fetch(`${baseUrl}/sendPhoto`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
     });
 
     const data = await res.json();
     if (!data.ok) {
-      console.warn('sendPhoto Telegram gagal, dialihkan otomatis ke text message:', data);
-      return sendMessage(`${caption}\n\n[Bukti: ${photoUrl}]`, inline_keyboard);
+      console.warn('[TELEGRAM] sendPhoto gagal, dialihkan ke text message:', data);
+      return sendMessage(`${caption}\n\n[Bukti: ${targetPhoto}]`, inline_keyboard);
     }
     return data;
   } catch (err) {
-    console.warn('sendPhoto Telegram exception, dialihkan otomatis ke text message:', err);
-    return sendMessage(`${caption}\n\n[Bukti: ${photoUrl}]`, inline_keyboard);
+    console.warn('[TELEGRAM] sendPhoto exception, dialihkan ke text message:', err);
+    return sendMessage(`${caption}\n\n[Bukti: ${targetPhoto}]`, inline_keyboard);
   }
 }

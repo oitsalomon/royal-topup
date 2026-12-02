@@ -227,64 +227,78 @@ export async function POST(request: Request) {
             }
         })
 
-        // 5. Notifikasi Telegram (Kirim real-time untuk semua transaksi, guest maupun member)
+        // 5. Notifikasi Telegram & Update Member Stats (WAJIB di-await agar tidak terputus oleh Vercel serverless)
+        const postTasks: Promise<unknown>[] = []
+
         if (type === 'TOPUP') {
             const isGuest = !(transaction as any).user_id
 
-            sendTopupNotif({
-                id: transaction.id,
-                trxId: transaction.trx_id || String(transaction.id),
-                userName: transaction.nickname || transaction.user?.username || 'Guest',
-                accountName: transaction.sender_name || transaction.user?.account_name,
-                gameId: transaction.user_game_id || String(transaction.game_id),
-                chipAmount: transaction.amount_chip,
-                totalPrice: transaction.amount_money,
-                paymentMethod: transaction.paymentMethod?.name || 'Manual',
-                createdAt: transaction.createdAt,
-                isGuest,
-                proofImage: transaction.proof_image
-            }).catch(e => console.error('Telegram TOPUP notif error:', e))
+            postTasks.push(
+                sendTopupNotif({
+                    id: transaction.id,
+                    trxId: transaction.trx_id || String(transaction.id),
+                    userName: transaction.nickname || transaction.user?.username || 'Guest',
+                    accountName: transaction.sender_name || transaction.user?.account_name,
+                    gameId: transaction.user_game_id || String(transaction.game_id),
+                    chipAmount: transaction.amount_chip,
+                    totalPrice: transaction.amount_money,
+                    paymentMethod: transaction.paymentMethod?.name || 'Manual',
+                    createdAt: transaction.createdAt,
+                    isGuest,
+                    proofImage: transaction.proof_image
+                }).catch(e => console.error('Telegram TOPUP notif error:', e))
+            )
         } else if (type === 'WITHDRAW') {
-            sendWithdrawNotif({
-                id: transaction.id,
-                trxId: transaction.trx_id || String(transaction.id),
-                userName: transaction.nickname || transaction.user?.username || 'Guest',
-                gameId: transaction.user_game_id || String(transaction.game_id),
-                chipAmount: transaction.amount_chip,
-                totalPrice: transaction.amount_money,
-                bankName: transaction.withdrawMethod?.name || 'Bank',
-                bankAccount: transaction.target_payment_details || '-',
-                bankHolder: transaction.nickname || '-',
-                createdAt: transaction.createdAt,
-                isGuest: !(transaction as any).user_id,
-                proofImage: transaction.proof_image
-            }).catch(e => console.error('Telegram WD notif error:', e))
+            postTasks.push(
+                sendWithdrawNotif({
+                    id: transaction.id,
+                    trxId: transaction.trx_id || String(transaction.id),
+                    userName: transaction.nickname || transaction.user?.username || 'Guest',
+                    gameId: transaction.user_game_id || String(transaction.game_id),
+                    chipAmount: transaction.amount_chip,
+                    totalPrice: transaction.amount_money,
+                    bankName: transaction.withdrawMethod?.name || 'Bank',
+                    bankAccount: transaction.target_payment_details || '-',
+                    bankHolder: transaction.nickname || '-',
+                    createdAt: transaction.createdAt,
+                    isGuest: !(transaction as any).user_id,
+                    proofImage: transaction.proof_image
+                }).catch(e => console.error('Telegram WD notif error:', e))
+            )
         }
 
-        // 6. Update Member Stats (Async)
+        // 6. Update Member Stats
         if (userId && type === 'TOPUP') {
-            updateMemberStats(userId, Number(finalAmountChip)).catch(e => console.error('Stats update error:', e))
+            postTasks.push(
+                updateMemberStats(userId, Number(finalAmountChip)).catch(e => console.error('Stats update error:', e))
+            )
 
             if (user_game_id) {
-                prisma.userGameId.findFirst({
-                    where: {
-                        user_id: userId,
-                        game_id: Number(validData.game_id),
-                        game_user_id: user_game_id
-                    }
-                }).then(existing => {
-                    if (!existing) {
-                        prisma.userGameId.create({
-                            data: {
-                                user_id: userId!,
-                                game_id: Number(validData.game_id),
-                                game_user_id: user_game_id,
-                                nickname
-                            }
-                        }).catch(() => {})
-                    }
-                }).catch(() => {})
+                postTasks.push(
+                    prisma.userGameId.findFirst({
+                        where: {
+                            user_id: userId,
+                            game_id: Number(validData.game_id),
+                            game_user_id: user_game_id
+                        }
+                    }).then(existing => {
+                        if (!existing) {
+                            return prisma.userGameId.create({
+                                data: {
+                                    user_id: userId!,
+                                    game_id: Number(validData.game_id),
+                                    game_user_id: user_game_id,
+                                    nickname
+                                }
+                            })
+                        }
+                    }).catch(() => {})
+                )
             }
+        }
+
+        if (postTasks.length > 0) {
+            await Promise.allSettled(postTasks)
         }
 
         return NextResponse.json(transaction)

@@ -111,11 +111,11 @@ export async function PATCH(
             }).catch(() => {})
         }
 
-        // TRIGGER TELEGRAM NOTIFICATION ON PROOF UPLOAD
+        // TRIGGER TELEGRAM NOTIFICATION ON PROOF UPLOAD (di-await agar tidak terputus di Vercel serverless)
         if (proof_image) {
             const isGuest = !updated.user_id
             if (updated.type === 'TOPUP') {
-                sendTopupNotif({
+                await sendTopupNotif({
                     id: updated.id,
                     trxId: updated.trx_id || String(updated.id),
                     userName: updated.nickname || updated.user?.username || 'Guest',
@@ -129,7 +129,7 @@ export async function PATCH(
                     proofImage: updated.proof_image
                 }).catch(e => console.error('Telegram TOPUP notif (PATCH) failed:', e))
             } else if (updated.type === 'WITHDRAW') {
-                sendWithdrawNotif({
+                await sendWithdrawNotif({
                     id: updated.id,
                     trxId: updated.trx_id || String(updated.id),
                     userName: updated.nickname || updated.user?.username || 'Guest',

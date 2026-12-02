@@ -12,6 +12,7 @@ import SiteHeader from "@/components/common/SiteHeader";
 import SiteFooter from "@/components/common/SiteFooter";
 import Script from "next/script";
 import PWAInstallPrompt from "@/components/PWAInstallPrompt";
+import { Analytics } from "@vercel/analytics/next";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -191,6 +192,7 @@ export default function RootLayout({
             });
           `}
         </Script>
+        <Analytics />
       </body>
     </html>
   );

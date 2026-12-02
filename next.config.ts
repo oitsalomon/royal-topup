@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://cloudinary.com; font-src 'self'; connect-src 'self' https://api.telegram.org https://www.google-analytics.com; frame-ancestors 'none';",
+            value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://cloudinary.com; font-src 'self'; connect-src 'self' https://api.telegram.org https://www.google-analytics.com https://vitals.vercel-insights.com; frame-ancestors 'none';",
           },
         ],
       },
